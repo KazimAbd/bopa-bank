@@ -1,0 +1,5 @@
+INSERT INTO accounts (iban, owner, currency, balance) VALUES
+ ('AZ01BANK0000000000000001', 'Sunny Lion', 'AZN', 5000.00),
+ ('AZ01BANK0000000000000002', 'Hoppy Frog', 'AZN', 1200.00),
+ ('AZ01BANK0000000000000003', 'Koko Koala', 'USD', 800.00)
+ON CONFLICT (iban) DO NOTHING;

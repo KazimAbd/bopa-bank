@@ -1,0 +1,47 @@
+# Bopa Bank — GitLab CI/CD: test → image (Kaniko → GitLab Registry) → OpenShift deploy
+stages: [test, image, deploy]
+
+variables:
+  IMAGE_PREFIX: $CI_REGISTRY_IMAGE
+  TAG: $CI_COMMIT_SHORT_SHA
+
+.java-test:
+  stage: test
+  script: [cd services/$APP, mvn -B -q verify]
+  rules: [{ changes: ["services/$APP/**/*"] }]
+
+test:account:      { extends: .java-test, image: "maven:3.9-eclipse-temurin-21", variables: { APP: account-service } }
+test:transaction:  { extends: .java-test, image: "maven:3.9-eclipse-temurin-17", variables: { APP: transaction-service } }
+test:notification: { extends: .java-test, image: "maven:3.9-eclipse-temurin-21", variables: { APP: notification-service } }
+
+test:frontend:
+  stage: test
+  image: node:20-alpine
+  parallel: { matrix: [{ APP: [shell, mfe-accounts, mfe-transfers] }] }
+  script: [cd frontend/$APP, npm install --no-audit --no-fund, npm run build]
+  rules: [{ changes: ["frontend/**/*"] }]
+
+image:
+  stage: image
+  image: { name: gcr.io/kaniko-project/executor:v1.23.2-debug, entrypoint: [""] }
+  parallel:
+    matrix:
+      - { APP: [account-service, transaction-service, notification-service], DIR: services }
+      - { APP: [shell, mfe-accounts, mfe-transfers], DIR: frontend }
+  script:
+    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
+    - /kaniko/executor --context $DIR/$APP --destination $IMAGE_PREFIX/$APP:$TAG --destination $IMAGE_PREFIX/$APP:latest
+  rules: [{ if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }]
+
+deploy:openshift:
+  stage: deploy
+  image: quay.io/openshift/origin-cli:4.16
+  environment: { name: lab, url: "https://$OPENSHIFT_ROUTE_HOST" }
+  script:
+    - oc login --token="$OPENSHIFT_TOKEN" --server="$OPENSHIFT_SERVER"
+    - oc project "$OPENSHIFT_PROJECT"
+    - oc create configmap kong-config --from-file=infra/kong/kong.yml --dry-run=client -o yaml | oc apply -f -
+    - oc apply -f infra/openshift/platform.yaml
+    - sed -e "s|\${IMAGE_PREFIX}|$IMAGE_PREFIX|g" -e "s|\${TAG}|$TAG|g" -e "s|\${ORACLE_JDBC_URL}|$ORACLE_JDBC_URL|g" infra/openshift/apps.yaml | oc apply -f -
+    - for d in account-service transaction-service notification-service shell mfe-accounts mfe-transfers; do oc rollout status deploy/$d --timeout=300s; done
+  rules: [{ if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }]

@@ -1,0 +1,26 @@
+_format_version: "3.0"
+services:
+  - name: account-service
+    url: http://account-service:8080
+    routes: [{ name: accounts, paths: ["/api/accounts"], strip_path: false }]
+  - name: transaction-service
+    url: http://transaction-service:8080
+    routes: [{ name: transfers, paths: ["/api/transfers"], strip_path: false }]
+  - name: notification-service
+    url: http://notification-service:8080
+    routes: [{ name: notifications, paths: ["/api/notifications"], strip_path: false }]
+  - name: mfe-accounts
+    url: http://mfe-accounts:8080
+    routes: [{ name: mfe-accounts, paths: ["/mfe/accounts"], strip_path: false }]
+  - name: mfe-transfers
+    url: http://mfe-transfers:8080
+    routes: [{ name: mfe-transfers, paths: ["/mfe/transfers"], strip_path: false }]
+  - name: shell
+    url: http://shell:8080
+    routes: [{ name: shell, paths: ["/"], strip_path: false }]
+plugins:
+  - name: prometheus
+    config: { per_consumer: false, status_code_metrics: true, latency_metrics: true }
+  - name: rate-limiting
+    service: transaction-service
+    config: { minute: 60, policy: local }

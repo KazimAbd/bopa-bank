@@ -1,0 +1,174 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: account-service
+  labels: { app: account-service, app.kubernetes.io/part-of: bopa-bank }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: account-service } }
+  template:
+    metadata:
+      labels: { app: account-service }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      containers:
+        - name: account-service
+          image: ${IMAGE_PREFIX}/account-service:${TAG}
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: DB_URL, value: "jdbc:postgresql://postgres:5432/bank" }
+            - { name: KAFKA_BOOTSTRAP, value: "kafka:9092" }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8080 }, initialDelaySeconds: 30 }
+          resources: { requests: { cpu: 50m, memory: 384Mi }, limits: { memory: 768Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: account-service }
+spec:
+  selector: { app: account-service }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transaction-service
+  labels: { app: transaction-service, app.kubernetes.io/part-of: bopa-bank }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: transaction-service } }
+  template:
+    metadata:
+      labels: { app: transaction-service }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      containers:
+        - name: transaction-service
+          image: ${IMAGE_PREFIX}/transaction-service:${TAG}
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: DB_URL, value: "${ORACLE_JDBC_URL}" }
+            - { name: KAFKA_BOOTSTRAP, value: "kafka:9092" }
+            - { name: DB_PASSWORD, valueFrom: { secretKeyRef: { name: oracle-db, key: password } } }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8080 }, initialDelaySeconds: 30 }
+          resources: { requests: { cpu: 50m, memory: 384Mi }, limits: { memory: 768Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: transaction-service }
+spec:
+  selector: { app: transaction-service }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-service
+  labels: { app: notification-service, app.kubernetes.io/part-of: bopa-bank }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: notification-service } }
+  template:
+    metadata:
+      labels: { app: notification-service }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      containers:
+        - name: notification-service
+          image: ${IMAGE_PREFIX}/notification-service:${TAG}
+          ports: [{ containerPort: 8080 }]
+          env:
+            - { name: MONGO_URI, value: "mongodb://mongo:27017/bank" }
+            - { name: KAFKA_BOOTSTRAP, value: "kafka:9092" }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: 8080 }, initialDelaySeconds: 30 }
+          resources: { requests: { cpu: 50m, memory: 384Mi }, limits: { memory: 768Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: notification-service }
+spec:
+  selector: { app: notification-service }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shell
+  labels: { app: shell, app.kubernetes.io/part-of: bopa-bank }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: shell } }
+  template:
+    metadata:
+      labels: { app: shell }
+      annotations: { prometheus.io/scrape: "false", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      containers:
+        - name: shell
+          image: ${IMAGE_PREFIX}/shell:${TAG}
+          ports: [{ containerPort: 8080 }]
+          env: []
+          readinessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 2 }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: shell }
+spec:
+  selector: { app: shell }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mfe-accounts
+  labels: { app: mfe-accounts, app.kubernetes.io/part-of: bopa-bank }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: mfe-accounts } }
+  template:
+    metadata:
+      labels: { app: mfe-accounts }
+      annotations: { prometheus.io/scrape: "false", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      containers:
+        - name: mfe-accounts
+          image: ${IMAGE_PREFIX}/mfe-accounts:${TAG}
+          ports: [{ containerPort: 8080 }]
+          env: []
+          readinessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 2 }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: mfe-accounts }
+spec:
+  selector: { app: mfe-accounts }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mfe-transfers
+  labels: { app: mfe-transfers, app.kubernetes.io/part-of: bopa-bank }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: mfe-transfers } }
+  template:
+    metadata:
+      labels: { app: mfe-transfers }
+      annotations: { prometheus.io/scrape: "false", prometheus.io/path: /actuator/prometheus, prometheus.io/port: "8080" }
+    spec:
+      containers:
+        - name: mfe-transfers
+          image: ${IMAGE_PREFIX}/mfe-transfers:${TAG}
+          ports: [{ containerPort: 8080 }]
+          env: []
+          readinessProbe: { httpGet: { path: /healthz, port: 8080 }, initialDelaySeconds: 2 }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: mfe-transfers }
+spec:
+  selector: { app: mfe-transfers }
+  ports: [{ port: 8080, targetPort: 8080 }]
