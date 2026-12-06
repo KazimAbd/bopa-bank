@@ -61,6 +61,16 @@ jobs:
           oc login --token="${{ secrets.OPENSHIFT_TOKEN }}" --server="${{ secrets.OPENSHIFT_SERVER }}"
           oc project "${{ secrets.OPENSHIFT_PROJECT }}"
 
+      - name: Apply config (infra/openshift/config/*.yaml → ConfigMap → env)
+        run: |
+          shopt -s nullglob
+          for f in infra/openshift/config/*.yaml; do
+            app=$(basename "$f" .yaml)
+            oc apply -f "$f"
+            # ConfigMap-dakı dəyərləri deployment-ə env kimi verir; dəyər dəyişibsə OpenShift özü yeni pod qaldırır
+            oc set env deploy/"$app" --from=configmap/"$app"-config --overwrite
+          done
+
       - name: Which apps changed?
         id: changed
         run: |
