@@ -2,7 +2,7 @@ package az.bank.transaction;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.DecimalMin;
 import org.springframework.http.HttpStatus;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -22,7 +22,7 @@ public class TransferController {
         this.repo = repo; this.kafka = kafka;
     }
 
-    public record NewTransfer(@NotBlank String fromIban, @NotBlank String toIban, @Positive BigDecimal amount) {}
+    public record NewTransfer(@NotBlank String fromIban, @NotBlank String toIban, @DecimalMin("1.00") BigDecimal amount) {}
 
     @GetMapping
     public List<Transfer> recent() { return repo.findTop50ByOrderByCreatedAtDesc(); }
