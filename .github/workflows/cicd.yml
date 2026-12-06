@@ -1,0 +1,101 @@
+# Bopa Bank CI/CD (GitHub Actions → OpenShift Developer Sandbox)
+# PR açılanda: yalnız test. main-ə merge olanda: test → image build (OpenShift-in içində) → deploy → smoke test.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-java:
+    name: test ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { app: account-service,      java: "21" }
+          - { app: transaction-service,  java: "17" }
+          - { app: notification-service, java: "21" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "${{ matrix.java }}", cache: maven }
+      - run: mvn -B -q verify
+        working-directory: services/${{ matrix.app }}
+
+  test-frontend:
+    name: build ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [shell, mfe-accounts, mfe-transfers]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: npm install --no-audit --no-fund && npm run build
+        working-directory: frontend/${{ matrix.app }}
+
+  deploy:
+    name: deploy to OpenShift
+    needs: [test-java, test-frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: lab
+      url: https://bopa-bank-kazimabdullayev70-dev.apps.rm2.thpm.p1.openshiftapps.com
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: Install oc
+        run: |
+          curl -sL https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/openshift-client-linux.tar.gz | tar xz -C /usr/local/bin oc
+          oc version --client
+
+      - name: Login
+        run: |
+          oc login --token="${{ secrets.OPENSHIFT_TOKEN }}" --server="${{ secrets.OPENSHIFT_SERVER }}"
+          oc project "${{ secrets.OPENSHIFT_PROJECT }}"
+
+      - name: Which apps changed?
+        id: changed
+        run: |
+          ALL="services/account-service services/transaction-service services/notification-service frontend/shell frontend/mfe-accounts frontend/mfe-transfers"
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
+            APPS="$ALL"
+          else
+            APPS=""; for d in $ALL; do git diff --quiet "$BEFORE" HEAD -- "$d" || APPS="$APPS $d"; done
+          fi
+          echo "Dəyişən: ${APPS:-heç nə}"
+          echo "apps=$APPS" >> "$GITHUB_OUTPUT"
+
+      - name: Build images in OpenShift
+        if: steps.changed.outputs.apps != ''
+        run: |
+          for d in ${{ steps.changed.outputs.apps }}; do
+            app=$(basename "$d")
+            echo "::group::build $app"
+            oc start-build "$app" --from-dir="$d" --follow --wait
+            echo "::endgroup::"
+          done
+
+      - name: Roll out
+        if: steps.changed.outputs.apps != ''
+        run: |
+          for d in ${{ steps.changed.outputs.apps }}; do
+            app=$(basename "$d")
+            oc rollout restart deploy/"$app"
+            oc rollout status deploy/"$app" --timeout=300s
+          done
+
+      - name: Smoke test
+        run: |
+          H=https://bopa-bank-kazimabdullayev70-dev.apps.rm2.thpm.p1.openshiftapps.com
+          for p in / /api/accounts /api/transfers /api/notifications; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$H$p"); echo "$p → $code"
+            [ "$code" = "200" ] || exit 1
+          done

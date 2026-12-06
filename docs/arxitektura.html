@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bopa Bank arxitekturası</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical explainer for one DevOps learner
+   IDEA an architect's drawing of the system: one exact plan, a yellow marker tracing the live path
+   PICTURE the full topology of the real cluster, a transfer travelling through it step by step
+   COLOUR white, black ink, concrete planes, safety yellow only on the active path
+   TYPE Hanken Grotesk 500/700 + Hanken Grotesk 400
+   LAYOUT title modest top-left, drawing full width under it, step controls under drawing; phone: drawing turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ececea);--mute:light-dark(#5d5d58,#a3a39e);--con:light-dark(#d8d8d4,#2f2f2c);--line:light-dark(#b9b9b4,#4a4a46);--y:#ffe600;--yk:#111111}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-weight:700;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,48px)}
+h2{font-size:clamp(26px,3vw,36px);margin-bottom:12px}
+h3{font-size:19px;margin:0 0 4px;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}
+.lede{color:var(--mute);font-size:17px;margin-top:10px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:20px}
+.live{display:flex;gap:10px;flex-wrap:wrap}
+.live a{color:var(--ink);border:1px solid var(--ink);padding:10px 14px;text-decoration:none;font-weight:500;font-size:15px;min-height:44px;display:inline-flex;align-items:center}
+.live a:hover{background:var(--y);color:var(--yk);border-color:var(--yk)}
+.fig{position:relative;height:470px;background:var(--con);}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+@media(max-width:620px){.fig{height:720px}}
+svg text{font:500 13px "Hanken Grotesk",system-ui,sans-serif;fill:var(--ink)}
+svg .nb{fill:var(--bg);stroke:var(--ink);stroke-width:1.2}
+svg .on .nb{fill:var(--y);stroke:var(--yk);stroke-width:2}
+svg .on text{fill:var(--yk);font-weight:700}
+svg .sub{font-size:11px;fill:var(--mute)}
+svg .on .sub{fill:#333}
+svg .e{stroke:var(--line);stroke-width:1.4;fill:none}
+svg .e.on{stroke:var(--ink);stroke-width:2.6;stroke-dasharray:7 5;animation:flow .9s linear infinite}
+svg .lbl rect{fill:var(--y);stroke:var(--yk)}
+svg .lbl text{fill:var(--yk);font-size:12px;font-weight:700}
+@keyframes flow{to{stroke-dashoffset:-24}}
+@media(prefers-reduced-motion:reduce){svg .e.on{animation:none}}
+.steps{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;border:1px solid var(--ink);border-top:0;padding:16px}
+.steps button{font:700 15px "Hanken Grotesk",sans-serif;min-height:44px;min-width:44px;padding:0 16px;background:var(--bg);color:var(--ink);border:1px solid var(--ink);cursor:pointer}
+.steps button:hover,.steps button:focus-visible{background:var(--y);color:var(--yk);outline:none}
+.steps button:disabled{opacity:.35;cursor:default;background:var(--bg);color:var(--ink)}
+.dots{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.dots button{min-width:32px;min-height:32px;padding:0;font-size:13px}
+.dots button[aria-current=true]{background:var(--y);color:var(--yk);border-color:var(--yk)}
+#sd{color:var(--mute);margin:0}
+@media(max-width:600px){.steps{grid-template-columns:1fr 1fr}.steps .mid{grid-column:1/-1;order:-1}}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+@media(max-width:800px){.grid2{grid-template-columns:minmax(0,1fr)}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:8px 8px 8px 0}
+td{border-bottom:1px solid var(--line);padding:9px 8px 9px 0;vertical-align:top}
+td code,p code{font-size:14px;background:var(--con);padding:1px 5px;overflow-wrap:anywhere}
+.alt{background:var(--con)}
+.pipe{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:20px 0 28px;counter-reset:s}
+.st{border:1px solid var(--ink);margin-left:-1px;padding:14px 12px;background:var(--bg);position:relative}
+.st b{display:block;font-size:16px}
+.st span{font-size:14px;color:var(--mute)}
+.st.key{background:var(--y);color:var(--yk);border-color:var(--yk)}
+.st.key span{color:#333}
+.st::after{content:"→";position:absolute;right:-12px;top:12px;font-weight:700;background:var(--con);z-index:1;width:22px;text-align:center}
+.st:last-child::after{display:none}
+@media(max-width:900px){.pipe{grid-template-columns:repeat(3,minmax(0,1fr))}.st{margin-top:-1px}.st:nth-child(3)::after{display:none}}
+@media(max-width:520px){.pipe{grid-template-columns:minmax(0,1fr)}.st::after{content:"↓";right:auto;left:12px;top:auto;bottom:-14px}.st:nth-child(3)::after{display:block}}
+ol.plan{padding-left:22px;margin:0}
+ol.plan li{margin-bottom:12px;max-width:72ch}
+.who{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border:1px solid var(--ink);margin-right:6px;white-space:nowrap}
+.who.me{background:var(--y);color:var(--yk);border-color:var(--yk)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0;display:flex;gap:12px}.stack td::before{content:attr(data-l);flex:0 0 6.5em;color:var(--mute)}}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Bopa Bank arxada necə işləyir</h1>
+      <p class="lede">Bir köçürmənin OpenShift-in içindəki yolu: 10 pod, 2 Kafka mövzusu, 2 baza. Addımları keç, sarı xətt sorğunun getdiyi yolu göstərir.</p>
+    </div>
+    <div class="live">
+      <a href="https://bopa-bank-kazimabdullayev70-dev.apps.rm2.thpm.p1.openshiftapps.com">Saytı aç</a>
+      <a href="https://console-openshift-console.apps.rm2.thpm.p1.openshiftapps.com/topology/ns/kazimabdullayev70-dev">OpenShift Topology</a>
+    </div>
+  </div>
+  <figure style="margin:0">
+    <div class="fig"><svg id="map" role="img" aria-label="Bopa Bank arxitekturası: brauzer, Route, Kong, frontend və 3 mikroservis, Kafka, PostgreSQL və MongoDB, köçürmə yolu sarı ilə"></svg></div>
+    <div class="steps">
+      <button id="pv" aria-label="Əvvəlki addım">← Geri</button>
+      <div class="mid"><h3 id="st"></h3><p id="sd"></p><div class="dots" id="dots"></div></div>
+      <button id="nx" aria-label="Növbəti addım">İrəli →</button>
+    </div>
+  </figure>
+</div></section>
+
+<section class="band alt"><div class="wrap grid2">
+  <div>
+    <h2>Hər qutu bir poddur</h2>
+    <p>OpenShift-də hər hissə ayrıca konteynerdə (pod) işləyir. Pod ölsə, <b>Deployment</b> onu avtomatik yenidən qaldırır. Podlar bir-birini IP ilə yox, <b>Service</b> adı ilə tapır: <code>http://account-service:8080</code>, <code>kafka:9092</code>, <code>postgres:5432</code>.</p>
+    <p>Bayırdan yalnız bir qapı açıqdır: <b>Route</b> (HTTPS) → <b>Kong</b>. Kong yola baxıb sorğunu düzgün servisə ötürür, köçürmələrə dəqiqədə 60 limit qoyur və Prometheus üçün metrika yığır.</p>
+    <p>Servislər bir-birini birbaşa çağırmır. Köçürmə <b>Kafka</b> üzərindən hadisə kimi gedir. Bir servis düşsə belə mesaj itmir, qalxanda oxuyur.</p>
+  </div>
+  <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Pod</th><th>Nədir</th><th>Bazası</th></tr></thead>
+      <tbody id="pods"></tbody>
+    </table>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Developer kodu verəndən sonra: DevOps axını</h2>
+  <p>Developer kodunu Git-ə push edir. Ondan sonrası DevOps-un işidir və tam avtomatik olmalıdır: heç kim əl ilə server açıb fayl köçürmür.</p>
+  <div class="pipe" id="pipe"></div>
+  <div class="grid2">
+    <div>
+      <h3>Birlikdə edəcəyimiz addımlar</h3>
+      <ol class="plan" id="plan"></ol>
+    </div>
+    <div>
+      <h3>İndi bunu əl ilə necə etdik</h3>
+      <p>Laboratoriyanı qurarkən CI hələ yox idi. Ona görə hər addımı əmr sətrindən etdim. Pipeline məhz bu əmrləri avtomatik işlədəcək:</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Addım</th><th>Əmr</th></tr></thead>
+        <tbody>
+          <tr><td>Giriş</td><td><code>oc login --token=… --server=…</code></td></tr>
+          <tr><td>Image build</td><td><code>oc start-build transaction-service --from-dir=.</code></td></tr>
+          <tr><td>Konfiq</td><td><code>oc set env deploy/transaction-service DB_URL=…</code></td></tr>
+          <tr><td>Rollout</td><td><code>oc rollout status deploy/transaction-service</code></td></tr>
+          <tr><td>Yoxlama</td><td><code>curl -X POST /api/transfers</code> → COMPLETED</td></tr>
+        </tbody>
+      </table></div>
+      <p style="margin-top:14px;color:var(--mute)">Bugünkü sınaq: Sunny → Hoppy 100 AZN köçürüldü. Sunny-nin balansı 5000-dən 4900-ə düşdü, Mongo-da bildiriş yarandı.</p>
+    </div>
+  </div>
+</div></section>
+
+<script>
+{
+const N={user:["Brauzer","sən","Brauzer"],route:["Route","HTTPS qapı","Route"],kong:["Kong","API gateway","Kong"],
+front:["Frontend","shell + 2 MFE","Frontend"],acc:["account-service","Spring Boot","account"],tx:["transaction-service","Spring Boot","transaction"],
+notif:["notification-service","Spring Boot","notification"],kafka:["Kafka","hadisə növbəsi","Kafka"],pg:["PostgreSQL","hesablar, köçürmələr","Postgres"],mongo:["MongoDB","bildirişlər","Mongo"]};
+const P={user:[0,1.5],route:[1,1.5],kong:[2,1.5],front:[3,0],acc:[3,1],tx:[3,2],notif:[3,3],kafka:[4,2],pg:[5,1],mongo:[5,3]};
+const E=[["e1","user","route","HTTPS"],["e2","route","kong",""],["e3","kong","front","/"],["e4","kong","acc","/api/accounts"],["e5","kong","tx","/api/transfers"],["e6","kong","notif","/api/notifications"],
+["e7","acc","pg","SQL"],["e8","tx","pg","SQL"],["e9","tx","kafka","transfer.requested"],["e10","kafka","acc","transfer.requested"],["e11","acc","kafka","transfer.result"],["e12","kafka","tx","transfer.result"],["e13","kafka","notif","transfer.result"],["e14","notif","mongo","yaz"]];
+const S=[
+["1. Saytı açırsan","Brauzer Route-a HTTPS ilə gəlir. Route sorğunu Kong-a verir, Kong isə \"/\" yolunu frontend-ə yönləndirir. shell səhifəsi açılır, hesablar və köçürmə hissələrini iki ayrı mikro-frontend kimi yükləyir.",["e1","e2","e3"],["user","route","kong","front"]],
+["2. Hesablar görünür","Frontend GET /api/accounts göndərir. Kong bunu account-service-ə ötürür, o da PostgreSQL-dən hesabları oxuyur: Sunny, Hoppy, Koko.",["e1","e2","e4","e7"],["user","route","kong","acc","pg"]],
+["3. Köçürmə düyməsi","POST /api/transfers. Kong əvvəl limiti yoxlayır (dəqiqədə 60), sonra sorğunu transaction-service-ə verir. Servis köçürməni PostgreSQL-ə PENDING statusu ilə yazır və dərhal 202 qaytarır. Brauzer gözləmir.",["e1","e2","e5","e8"],["user","route","kong","tx","pg"]],
+["4. Hadisə Kafka-ya","transaction-service Kafka-ya transfer.requested hadisəsi göndərir: kimdən, kimə, nə qədər. Bundan sonra pul hərəkətini o etmir.",["e9"],["tx","kafka"]],
+["5. Pul hərəkət edir","account-service transfer.requested-i oxuyur. Balansı yoxlayır, Sunny-dən çıxıb Hoppy-yə əlavə edir (PostgreSQL), sonra transfer.result göndərir: COMPLETED və ya REJECTED.",["e10","e7","e11"],["kafka","acc","pg"]],
+["6. Hamı nəticəni eşidir","Eyni transfer.result-u iki servis ayrı-ayrı oxuyur. transaction-service statusu COMPLETED edir, notification-service isə MongoDB-yə bildiriş yazır: \"Hesabınızdan 100 köçürüldü\".",["e12","e8","e13","e14"],["kafka","tx","pg","notif","mongo"]],
+["7. Ekranda görürsən","Frontend köçürmələri və bildirişləri yenidən soruşur. Bütün yol 1–2 saniyə çəkdi, 3 servis bir-birini heç vaxt birbaşa çağırmadı.",["e1","e2","e5","e6"],["user","route","kong","tx","notif"]]];
+const PODS=[["Route + Kong","Giriş qapısı, yönləndirmə, limit, metrika","—"],["shell, mfe-accounts, mfe-transfers","React mikro-frontendlər (nginx)","—"],["account-service","Hesablar, balans dəyişir","PostgreSQL"],["transaction-service","Köçürmələri qəbul edir","PostgreSQL*"],["notification-service","Bildiriş yazır","MongoDB"],["kafka","Servislər arası hadisələr","—"],["postgres, mongo","Bazalar","—"]];
+const PIPE=[["git push","developer kodu göndərir",0],["Merge Request","kod baxışı",0],["CI test","mvn verify, npm build",0],["Image build","konteyner imici",1],["Deploy","oc apply, rollout",1],["Yoxlama","health, smoke test",0]];
+const PLAN=[["sən","GitLab.com-da boş layihə yarat (bopa-bank). Mən kodu ora push edəcəyəm."],["mən","OpenShift üçün service account və token yaradıram, GitLab-a CI dəyişənləri kimi qoyuram: OPENSHIFT_TOKEN, OPENSHIFT_SERVER, OPENSHIFT_PROJECT."],["mən","Pipeline-ı Sandbox-a uyğunlaşdırıram: image build OpenShift-in özündə (oc start-build), Oracle yox, Postgres."],["birlikdə","İlk pipeline-ı GitLab-da izləyirik: test → build → deploy, hər job-un logunu açıb baxırıq."],["sən","Developer rolunda kiçik dəyişiklik et: məsələn sayt başlığı və ya köçürmə limiti. Ayrı branch, Merge Request aç."],["birlikdə","Merge → pipeline özü işləyir → yeni versiya saytda. Sonra pis versiya deploy edib rollback-ı da sınayırıq."]];
+document.getElementById("pods").innerHTML=PODS.map(r=>`<tr><td data-l="Pod"><b>${r[0]}</b></td><td data-l="Nədir">${r[1]}</td><td data-l="Baza">${r[2]}</td></tr>`).join("")+`<tr><td colspan="3" style="color:var(--mute);font-size:14px">* Əslində Oracle-dır. Sandbox-da Oracle açılmadığı üçün müvəqqəti Postgres-də işləyir.</td></tr>`;
+document.getElementById("pipe").innerHTML=PIPE.map(p=>`<div class="st${p[2]?" key":""}"><b>${p[0]}</b><span>${p[1]}</span></div>`).join("");
+document.getElementById("plan").innerHTML=PLAN.map(p=>`<li><span class="who${p[0]==="mən"?" me":""}">${p[0]==="mən"?"Claude":p[0]==="sən"?"Sən":"Birlikdə"}</span>${p[1]}</li>`).join("");
+const svg=document.getElementById("map");let cur=0;
+const dots=document.getElementById("dots");
+dots.innerHTML=S.map((s,i)=>`<button data-i="${i}" aria-label="Addım ${i+1}">${i+1}</button>`).join("");
+function clip(ax,ay,bx,by,w,h){const dx=bx-ax,dy=by-ay;const t=Math.min(Math.abs(w/2/(dx||1e-9)),Math.abs(h/2/(dy||1e-9)));return[ax+dx*t,ay+dy*t]}
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const narrow=W<620,pad=narrow?14:24;
+  const cols=narrow?4:6,rows=narrow?6:4;
+  const cw=(W-2*pad)/cols,rh=(H-2*pad)/rows;
+  const nw=Math.min(narrow?cw-8:cw-18,170),nh=narrow?44:50;
+  const pos={};for(const k in P){const[c,r]=P[k];const gx=narrow?r:c,gy=narrow?c:r;pos[k]=[pad+cw*(gx+.5),pad+rh*(gy+.5)]}
+  const s=S[cur],onE=new Set(s[2]),onN=new Set(s[3]);
+  const keyset=new Set(E.map(e=>e[1]+">"+e[2]));
+  let edges="",labels="";
+  for(const[id,a,b,l]of E){
+    let[ax,ay]=pos[a],[bx,by]=pos[b];
+    if(keyset.has(b+">"+a)){const dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy),o=7;ax+=-dy/L*o;ay+=dx/L*o;bx+=-dy/L*o;by+=dx/L*o}
+    const[sx,sy]=clip(ax,ay,bx,by,nw+4,nh+4),[ex,ey]=clip(bx,by,ax,ay,nw+10,nh+10);
+    const on=onE.has(id);
+    edges+=`<line class="e${on?" on":""}" x1="${sx}" y1="${sy}" x2="${ex}" y2="${ey}" marker-end="url(#${on?"ah":"am"})"/>`;
+    if(on&&l){const mx=(sx+ex)/2,my=(sy+ey)/2,tw=l.length*6.6+12;labels+=`<g class="lbl"><rect x="${mx-tw/2}" y="${my-11}" width="${tw}" height="20" rx="2"/><text x="${mx}" y="${my+3}" text-anchor="middle">${l}</text></g>`}
+  }
+  let nodes="";
+  for(const k in N){const[x,y]=pos[k],on=onN.has(k),nm=narrow?N[k][2]:N[k][0];
+    nodes+=`<g class="${on?"on":""}"><rect class="nb" x="${x-nw/2}" y="${y-nh/2}" width="${nw}" height="${nh}" rx="3"/><text x="${x}" y="${y-(narrow?-4:2)}" text-anchor="middle">${nm}</text>${narrow?"":`<text class="sub" x="${x}" y="${y+14}" text-anchor="middle">${N[k][1]}</text>`}</g>`}
+  svg.innerHTML=`<defs><marker id="am" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--line)"/></marker><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>${edges}${nodes}${labels}`;
+}
+function show(i){cur=Math.max(0,Math.min(S.length-1,i));
+  document.getElementById("st").textContent=S[cur][0];document.getElementById("sd").textContent=S[cur][1];
+  document.getElementById("pv").disabled=cur===0;document.getElementById("nx").disabled=cur===S.length-1;
+  dots.querySelectorAll("button").forEach((b,j)=>b.setAttribute("aria-current",j===cur));draw()}
+document.getElementById("pv").addEventListener("click",()=>show(cur-1));
+document.getElementById("nx").addEventListener("click",()=>show(cur+1));
+dots.addEventListener("click",e=>{const b=e.target.closest("button");if(b)show(+b.dataset.i)});
+document.addEventListener("keydown",e=>{if(e.key==="ArrowRight")show(cur+1);if(e.key==="ArrowLeft")show(cur-1)});
+const ro=new ResizeObserver(draw);ro.observe(svg);
+show(0);
+}
+</script>
+</body>
+</html>
