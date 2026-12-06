@@ -27,6 +27,8 @@ spring:
       value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
       properties:
         spring.json.add.type.headers: false
+bank:
+  daily-limit: ${DAILY_LIMIT:1000}
 management:
   endpoints:
     web:
