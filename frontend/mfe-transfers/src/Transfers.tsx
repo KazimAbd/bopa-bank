@@ -29,7 +29,7 @@ export default function Transfers() {
       <form onSubmit={send} style={{ display: 'grid', gap: 8 }}>
         <input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="Haradan (IBAN)" />
         <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="Haraya (IBAN)" />
-        <input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" min="0.01" step="0.01" />
+        <input value={amount} onChange={(e) => setAmount(e.target.value)} type="number" min="1" step="0.01" />
         <button style={btn}>Göndər</button>
       </form>
       <h3>Son köçürmələr</h3>
