@@ -1,0 +1,15 @@
+[
+ ["intro", "Salam! Bu videoda developerin yazdığı kodun canlı sayta necə çatdığını addım-addım görəcəyik. Bu yola si-ay, si-di deyilir."],
+ ["manual", "Əvvəllər bu iş əl ilə görülürdü. Kodu götürürsən, serverə köçürürsən, əmrləri bir-bir yazırsan. Bu yavaşdır, bir səhv isə bütün saytı sala bilər. Devops-un işi bu yolu avtomatik etməkdir."],
+ ["push", "Birinci addım. Developer kodu yazır, məsələn saytın başlığını dəyişir. Sonra git puş əmri ilə kodu Githaba göndərir. Githab kodun saxlandığı yerdir."],
+ ["trigger", "Githab dəyişikliyi görən kimi payplaynı işə salır. Payplayn layihədəki bir faylda yazılıb. Orada hansı addımın hansı ardıcıllıqla işləyəcəyi göstərilir."],
+ ["tests", "İkinci addım: testlər. Githab altı virtual maşın açır, hamısı eyni anda işləyir. Üç Java servisi yoxlanılır, üç frontend isə yığılır. Bir test belə qırmızı olsa, payplayn dayanır və səhv kod sayta çatmır."],
+ ["login", "Üçüncü addım: giriş. Testlər yaşıl olandan sonra deploy başlayır və Openşiftə daxil olur. Bunun üçün token lazımdır. Token kodun içində yox, Githabda gizli və şifrəli saxlanılır. Bu, təhlükəsizlik üçün çox vacibdir."],
+ ["diff", "Payplayn hansı hissənin dəyişdiyini özü tapır. Köhnə və yeni versiyanı müqayisə edir. Sən yalnız şell hissəsini dəyişmisənsə, yalnız o yığılır. Ona görə ikinci deploy doqquz dəqiqə yox, bir dəqiqə yarım çəkdi."],
+ ["build", "Dördüncü addım: imic yığılması. Kod işləməyə hazır bir konteynerə çevrilir. Bunu Dokerfayl təsvir edir: hansı sistem, hansı fayllar, hansı əmr. Hazır imic Openşiftin anbarına yazılır."],
+ ["rollout", "Beşinci addım: yeniləmə. Openşift yeni imicdən yeni pod qaldırır. Yeni pod hazır olana qədər köhnəsi işləyir. Yeni pod sağlam olanda trafik ona keçir, köhnəsi silinir. Beləcə sayt bir saniyə də dayanmır."],
+ ["smoke", "Altıncı addım: son yoxlama. Payplayn saytın əsas ünvanlarını yoxlayır. Hamısı iki yüz, yəni hər şey qaydasındadır cavabı verirsə, payplayn yaşıl olur. Səhifəni yeniləyirsən və yeni başlığı görürsən."],
+ ["pr", "Bu gün sən dəyişikliyi birbaşa əsas branca göndərdin. Real işdə belə edilmir. Developer ayrı branç açır və pul rikvest yaradır. Orada yalnız testlər işləyir, başqası kodu oxuyub təsdiqləyir. Yalnız birləşdiriləndən sonra deploy başlayır."],
+ ["rollback", "Bəs səhv kod canlıya çıxsa nə olar? Bunun üçün geri qaytarma var. Openşift köhnə versiyaları yadda saxlayır. Bir əmrlə saniyələr içində əvvəlki işləyən versiyaya qayıdırıq."],
+ ["summary", "Xülasə: developer kodu göndərir, testlər yoxlayır, imic yığılır, Openşift yeniləyir, son yoxlama təsdiqləyir. Sənin devops kimi işin bu yolu qurmaq, onu sürətli və təhlükəsiz saxlamaqdır."]
+]

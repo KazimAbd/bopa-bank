@@ -43,8 +43,9 @@ jobs:
     needs: [test-java, test-frontend]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # PROD: deploy yalnız təsdiqdən sonra başlayır (Settings → Environments → production → required reviewers)
     environment:
-      name: lab
+      name: production
       url: https://bopa-bank-kazimabdullayev70-dev.apps.rm2.thpm.p1.openshiftapps.com
     steps:
       - uses: actions/checkout@v4
@@ -83,12 +84,15 @@ jobs:
             echo "::endgroup::"
           done
 
-      - name: Roll out
+      - name: Roll out (immutable digest → rollback mümkündür)
         if: steps.changed.outputs.apps != ''
         run: |
           for d in ${{ steps.changed.outputs.apps }}; do
             app=$(basename "$d")
-            oc rollout restart deploy/"$app"
+            img=$(oc get istag "$app:latest" -o jsonpath='{.image.dockerImageReference}')
+            oc tag "$app:latest" "$app:${GITHUB_SHA::7}"
+            oc set image deploy/"$app" "$app=$img"
+            oc annotate deploy/"$app" kubernetes.io/change-cause="commit ${GITHUB_SHA::7}: ${{ github.event.head_commit.message }}" --overwrite
             oc rollout status deploy/"$app" --timeout=300s
           done
 

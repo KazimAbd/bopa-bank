@@ -1,0 +1,24 @@
+# Əl ilə rollback: Actions → Rollback → Run workflow → tətbiqi seç
+name: Rollback
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Hansı tətbiq geri qaytarılsın?
+        type: choice
+        options: [account-service, transaction-service, notification-service, shell, mfe-accounts, mfe-transfers]
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment: { name: production }
+    steps:
+      - name: Install oc
+        run: curl -sL https://mirror.openshift.com/pub/openshift-v4/clients/ocp/stable/openshift-client-linux.tar.gz | tar xz -C /usr/local/bin oc
+      - name: Undo
+        run: |
+          oc login --token="${{ secrets.OPENSHIFT_TOKEN }}" --server="${{ secrets.OPENSHIFT_SERVER }}"
+          oc project "${{ secrets.OPENSHIFT_PROJECT }}"
+          echo "Əvvəl:"; oc rollout history deploy/${{ inputs.app }} | tail -4
+          oc rollout undo deploy/${{ inputs.app }}
+          oc rollout status deploy/${{ inputs.app }} --timeout=300s
+          echo "Sonra:"; oc rollout history deploy/${{ inputs.app }} | tail -4
