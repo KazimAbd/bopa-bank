@@ -18,7 +18,7 @@ export default function App() {
   return (
     <div>
       <header style={{ background: '#1b4dff', color: '#fff', padding: '16px 24px', fontSize: 22, fontWeight: 800 }}>
-        🏦 Bopa Bank
+        🏦 Bopa Bank v2
       </header>
       <main style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))', gap: 20, padding: 24 }}>
         <Guard name="Hesablar">
