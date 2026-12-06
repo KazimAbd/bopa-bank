@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: oracle }
+spec:
+  selector: { matchLabels: { app: oracle } }
+  template:
+    metadata: { labels: { app: oracle } }
+    spec:
+      containers:
+        - name: oracle
+          image: image-registry.openshift-image-registry.svc:5000/kazimabdullayev70-dev/oracle-img:latest
+          env:
+            - { name: ORACLE_PASSWORD, value: bankadmin }
+            - { name: APP_USER, value: bank }
+            - { name: APP_USER_PASSWORD, value: bank }
+          readinessProbe: { exec: { command: [healthcheck.sh] }, initialDelaySeconds: 30, periodSeconds: 15 }
+          resources: { requests: { memory: 2Gi }, limits: { memory: 3Gi, cpu: "2" } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: oracle }
+spec: { selector: { app: oracle }, ports: [{ port: 1521 }] }
